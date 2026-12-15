@@ -161,7 +161,7 @@ meminfo_kb() {
 }
 
 is_swap_active() {
-    swapon --noheadings --raw --output NAME 2>/dev/null |
+    swapon --noheadings --raw --show=NAME 2>/dev/null |
         grep -Fxq "$1"
 }
 
@@ -195,7 +195,7 @@ warn_unmanaged_fstab_swap() {
 # leaves them untouched, so "only" in the menu is not absolute.
 warn_unmanaged_active_swap() {
     local others
-    others="$(swapon --noheadings --raw --output NAME 2>/dev/null |
+    others="$(swapon --noheadings --raw --show=NAME 2>/dev/null |
         grep -Fxv "$SWAPFILE" || true)"
     warn "Note: swap areas not managed by this script (for example swap"
     warn "partitions or a systemd-zram-generator device) are left"
@@ -236,7 +236,7 @@ check_swapoff_safety() {
 # USED bytes of one active swap area, as KB (0 if not active).
 swap_area_used_kb() {
     local used_bytes
-    used_bytes="$(swapon --noheadings --raw --bytes --output NAME,USED \
+    used_bytes="$(swapon --noheadings --raw --bytes --show=NAME,USED \
         2>/dev/null | awk -v name="$1" '$1 == name {print $2; exit}')"
     echo $(( ${used_bytes:-0} / 1024 ))
 }
@@ -253,7 +253,7 @@ managed_swap_already_correct() {
 }
 
 managed_swap_priority() {
-    swapon --noheadings --raw --output NAME,PRIO 2>/dev/null |
+    swapon --noheadings --raw --show=NAME,PRIO 2>/dev/null |
         awk -v name="$SWAPFILE" '$1 == name {print $2; exit}'
 }
 
@@ -807,7 +807,7 @@ fi
 [[ -f "$ZRAM_CONFIG" ]] && PREV_ZRAM_CONFIG_EXISTED=1
 [[ -f "$SWAPFILE" ]] && PREV_MANAGED_FILE_EXISTED=1
 is_swap_active "$SWAPFILE" && PREV_MANAGED_ACTIVE=1
-PREV_ACTIVE_SWAP="$(swapon --noheadings --raw --output NAME,PRIO \
+PREV_ACTIVE_SWAP="$(swapon --noheadings --raw --show=NAME,PRIO \
     2>/dev/null || true)"
 PREV_SWAPPINESS="$(cat /proc/sys/vm/swappiness 2>/dev/null || true)"
 PREV_CACHE_PRESSURE="$(cat /proc/sys/vm/vfs_cache_pressure 2>/dev/null || true)"
@@ -1119,7 +1119,7 @@ PRIORITY=100"
     if [[ -f "$ZRAM_CONFIG" ]] &&
        [[ "$(cat "$ZRAM_CONFIG")" == "$desired_config" ]] &&
        systemctl is-active --quiet zramswap.service &&
-       swapon --noheadings --raw --output NAME 2>/dev/null | grep -q '^/dev/zram'; then
+       swapon --noheadings --raw --show=NAME 2>/dev/null | grep -q '^/dev/zram'; then
         info "ZRAM already configured as requested; skipping restart."
         return 0
     fi
@@ -1130,7 +1130,7 @@ PRIORITY=100"
 
     systemctl is-active --quiet zramswap.service ||
         error "zramswap.service is not active after restart."
-    swapon --noheadings --raw --output NAME 2>/dev/null |
+    swapon --noheadings --raw --show=NAME 2>/dev/null |
         grep -q '^/dev/zram' ||
         error "No ZRAM swap device became active after restarting zramswap."
 
@@ -1175,7 +1175,7 @@ case "$MODE" in
             [[ -n "$area" ]] || continue
             info "Disabling swap area: $area"
             swapoff "$area"
-        done < <(swapon --noheadings --raw --output NAME 2>/dev/null)
+        done < <(swapon --noheadings --raw --show=NAME 2>/dev/null)
 
         # Removes only this script's managed fstab entry and file.
         remove_managed_swap
