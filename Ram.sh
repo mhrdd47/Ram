@@ -33,6 +33,13 @@ TMP_SWAPFILE="${SWAPFILE}.new.$$"
 OLD_SWAP_BACKUP="${SWAPFILE}.old.$$"
 DISK_RESERVE_MB=1024
 DRY_RUN="${RAM_SH_DRY_RUN:-0}"
+# When run as `curl ... | bash`, stdin is the script itself, so menu
+# answers must be read from the terminal. RAM_SH_USE_STDIN=1 forces
+# stdin (used by automated tests that pipe answers in).
+INPUT="/dev/stdin"
+if [[ "${RAM_SH_USE_STDIN:-0}" != "1" && ! -t 0 && -r /dev/tty ]]; then
+    INPUT="/dev/tty"
+fi
 
 # State recorded before applying changes, used by rollback.
 ROLLBACK_ARMED=0
@@ -86,7 +93,7 @@ ask_number() {
     local value numeric
 
     while true; do
-        if ! read -rp "$prompt [$default]: " value; then
+        if ! read -rp "$prompt [$default]: " value < "$INPUT"; then
             echo
             error "No input received. Cancelled."
         fi
@@ -111,7 +118,7 @@ ask_yes_no() {
     local default="${2:-N}"
     local answer
 
-    if ! read -rp "$prompt [$default]: " answer; then
+    if ! read -rp "$prompt [$default]: " answer < "$INPUT"; then
         echo
         error "No input received. Cancelled."
     fi
@@ -479,7 +486,7 @@ echo
 echo "7) Exit"
 echo
 
-if ! read -rp "Select [3]: " MODE; then
+if ! read -rp "Select [3]: " MODE < "$INPUT"; then
     echo
     error "No input received. Cancelled."
 fi
@@ -510,7 +517,7 @@ if [[ "$MODE" == "6" ]]; then
     echo "   latest backup directory, then re-apply the sysctl file."
     echo "   The swapfile itself is not backed up; recreate it with"
     echo "   mode 1 or 3 if needed."
-    if ! read -rp "Select [1]: " UR_CHOICE; then
+    if ! read -rp "Select [1]: " UR_CHOICE < "$INPUT"; then
         echo; error "No input received. Cancelled."
     fi
     UR_CHOICE="${UR_CHOICE:-1}"
@@ -638,7 +645,7 @@ if [[ "$MODE" == "2" || "$MODE" == "3" ]]; then
     esac
     echo "Press Enter to keep the suggested algorithm: $RECOMMENDED_ALGO"
 
-    if ! read -rp "Algorithm [$DEFAULT_ALGO_CHOICE]: " ALGO_CHOICE; then
+    if ! read -rp "Algorithm [$DEFAULT_ALGO_CHOICE]: " ALGO_CHOICE < "$INPUT"; then
         echo
         error "No input received. Cancelled."
     fi
@@ -688,7 +695,7 @@ if [[ "$MODE" != "4" ]]; then
     echo "default; programs may be OOM-killed if RAM truly runs out)."
     echo "2 = strict accounting, can make programs fail to start."
     echo "Press Enter to keep 1."
-    if ! read -rp "Overcommit mode [1]: " OVERCOMMIT; then
+    if ! read -rp "Overcommit mode [1]: " OVERCOMMIT < "$INPUT"; then
         echo
         error "No input received. Cancelled."
     fi
